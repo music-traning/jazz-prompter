@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JAZZ PROMPTER | World Tour</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&family=Orbitron:wght@500;700;900&family=Noto+Sans+JP:wght@300;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #050505;
+            --neon-pink: #d500f9;
+            --neon-blue: #00e5ff;
+            --neon-gold: #ffcc00;
+            --glass: rgba(30, 30, 30, 0.85);
+            --border-glow: 0 0 8px rgba(255, 255, 255, 0.3);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 20% 30%, #1a0b1a 0%, transparent 40%),
+                radial-gradient(circle at 80% 70%, #0b1a1a 0%, #000000 100%);
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            padding-bottom: 120px;
+            overflow-x: hidden;
+        }
+
+        .container { max-width: 800px; margin: 0 auto; padding: 15px; }
+
+        /* HEADER */
+        header { 
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; margin-top: 10px; padding: 0 10px;
+        }
+        h1 {
+            font-family: 'Mr Dafoe', cursive; font-size: 36px; margin: 0; color: #fff;
+            text-shadow: 0 0 10px var(--neon-pink); line-height: 1;
+        }
+        h1 span {
+            font-family: 'Orbitron', sans-serif; font-size: 10px; color: var(--neon-blue);
+            display: block; letter-spacing: 3px; transform: rotate(-2deg); margin-left: 5px;
+        }
+        .help-btn {
+            background: transparent; border: 2px solid var(--neon-blue); color: var(--neon-blue);
+            width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-blue); transition: 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .help-btn:active { transform: scale(0.9); background: var(--neon-blue); color: #000; }
+
+        /* MONITOR */
+        .monitor-frame {
+            border: 1px solid #444; border-radius: 16px; padding: 4px;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.1);
+            margin-bottom: 20px; background: #080808;
+        }
+        .monitor-screen {
+            background: linear-gradient(135deg, #1a1a1a, #000); border-radius: 12px;
+            padding: 20px 10px; text-align: center; position: relative; overflow: hidden;
+            border: 1px solid #333; min-height: 130px; display: flex; flex-direction: column; justify-content: center;
+        }
+        .current-chord {
+            font-family: 'Mr Dafoe', cursive; font-size: clamp(50px, 15vw, 80px);
+            color: var(--neon-gold); text-shadow: 0 0 15px var(--neon-gold);
+            line-height: 1.1; transition: transform 0.05s;
+        }
+        .current-chord.pulse { transform: scale(1.05); filter: brightness(1.3); }
+        .next-info {
+            color: var(--neon-blue); font-size: 11px; margin-top: 8px; opacity: 0.8; letter-spacing: 1px;
+        }
+        .loading-msg { position:absolute; top:5px; right:10px; font-size:10px; color:var(--neon-pink); animation: blink 1s infinite; display:none; }
+        @keyframes blink { 50% { opacity:0.3; } }
+
+        /* FRETBOARD */
+        .fretboard-wrap {
+            position: relative; background: #111; border: 1px solid #333;
+            border-radius: 8px; height: 220px; overflow-x: auto; overflow-y: hidden; margin-bottom: 20px;
+            box-shadow: inset 0 0 30px #000;
+        }
+        .fretboard-inner { position: relative; min-width: 800px; height: 100%; }
+        .string { position: absolute; left: 0; right: 0; height: 1px; background: #555; }
+        .fret { position: absolute; top: 0; bottom: 0; width: 1px; background: #444; }
+        .fret-num { position: absolute; bottom: 4px; width: 100%; text-align: center; font-size: 10px; color: #666; font-weight: bold; }
+        .marker {
+            position: absolute; width: 22px; height: 22px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; color: #000; font-weight: bold;
+            transform: translate(-50%, -50%) scale(0);
+            transition: transform 0.1s; z-index: 10;
+        }
+        .marker.show { transform: translate(-50%, -50%) scale(1); }
+        .m-blue { background: #fff; border: 2px solid var(--neon-blue); box-shadow: 0 0 8px var(--neon-blue); }
+        .m-green { background: #000; color: var(--neon-gold); border: 1px solid var(--neon-gold); box-shadow: 0 0 8px var(--neon-gold); }
+        .m-red { background: #300; color: #ff5555; border: 1px solid #ff5555; opacity: 0.6; }
+
+        /* PANELS */
+        .neon-card {
+            background: var(--glass); border: 1px solid #333;
+            padding: 12px 15px; border-radius: 8px; margin-bottom: 12px;
+        }
+        .label-neon { color: var(--neon-pink); font-size: 10px; margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* CONTROLS UI */
+        .control-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+        .toggle-group { display: flex; background: #000; border: 1px solid #444; border-radius: 4px; padding: 2px; }
+        .toggle-group label {
+            padding: 4px 10px; cursor: pointer; color: #666; transition: 0.2s; border-radius: 2px;
+        }
+        .toggle-group input { display: none; }
+        .toggle-group input:checked + span { background: #333; color: #fff; font-weight: bold; }
+
+        /* EDITOR */
+        .chord-flow {
+            display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; min-height: 40px;
+            border: 1px dashed #444; border-radius: 4px; margin: 8px 0; background: rgba(0,0,0,0.3);
+        }
+        .c-chip {
+            background: #222; color: #ccc; border: 1px solid #444;
+            padding: 3px 8px; border-radius: 3px; font-size: 12px;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .c-chip.active {
+            background: var(--neon-pink); border-color: #fff; color: #fff;
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+        .del-x { margin-left:4px; opacity:0.5; cursor:pointer; }
+        
+        select, input[type=text] {
+            background: #111; color: #fff; border: 1px solid #444; padding: 8px; 
+            border-radius: 4px; flex: 1; font-family: 'Orbitron'; font-size: 11px;
+        }
+        .btn-neon {
+            background: transparent; color: var(--neon-blue); border: 1px solid var(--neon-blue);
+            padding: 0 12px; cursor: pointer; font-family: 'Orbitron'; font-size: 11px; height: 32px; border-radius: 4px;
+        }
+        .btn-danger { color: #ff5555; border-color: #ff5555; }
+
+        /* FAB */
+        .fab-bar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 15px; padding: 8px 20px;
+            background: rgba(10,10,10,0.95); border: 1px solid var(--neon-pink);
+            border-radius: 50px; box-shadow: 0 0 15px var(--neon-pink); z-index: 90;
+        }
+        .fab {
+            width: 50px; height: 50px; border-radius: 50%; border: 2px solid #fff;
+            background: #000; color: #fff; font-size: 18px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; transition: 0.2s;
+        }
+        .fab-play { border-color: var(--neon-gold); color: var(--neon-gold); }
+        .fab-play.active { background: var(--neon-gold); color: #000; box-shadow: 0 0 20px var(--neon-gold); }
+
+        input[type=range] { width: 100%; accent-color: var(--neon-pink); }
+
+        /* FOOTER */
+        .app-footer {
+            text-align: center; margin-top: 30px; padding: 10px 0;
+            border-top: 1px solid #333;
+        }
+        .footer-link {
+            text-decoration: none; color: #666; font-size: 12px; letter-spacing: 2px;
+            font-family: 'Orbitron'; transition: 0.3s;
+        }
+        .footer-link:hover {
+            color: var(--neon-blue); text-shadow: 0 0 8px var(--neon-blue);
+        }
+
+        /* MODAL */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+            z-index: 999; display: none; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: #151515; border: 1px solid var(--neon-blue);
+            width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto;
+            border-radius: 12px; padding: 25px; color: #eee;
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.2);
+        }
+        .modal-title { font-family:'Mr Dafoe'; font-size:28px; color:var(--neon-blue); margin-bottom:15px; border-bottom:1px solid #333; padding-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+        .modal-section { margin-bottom: 20px; }
+        .modal-h3 { font-size: 14px; color: var(--neon-gold); margin-bottom: 5px; display:flex; align-items:center; gap:5px; }
+        .modal-text { font-family: 'Noto Sans JP', sans-serif; font-size: 12px; line-height: 1.6; color: #ccc; }
+        .close-modal {
+            background: var(--neon-pink); color: #fff; border: none; padding: 10px 20px;
+            border-radius: 20px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px;
+        }
+        .lang-switch-btn {
+            background: transparent; border: 1px solid #666; color: #888; padding: 2px 8px; border-radius: 4px; font-size: 10px; cursor: pointer; font-family: 'Orbitron';
+        }
+        .lang-switch-btn.active { border-color: var(--neon-blue); color: var(--neon-blue); font-weight: bold; }
+        
+        .lang-en { display: none; } /* Default hidden */
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Jazz Prompter <span>WORLD TOUR</span></h1>
+        <button class="help-btn" onclick="toggleModal(true)">?</button>
+    </header>
+
+    <div class="monitor-frame">
+        <div class="monitor-screen">
+            <div id="loadingMsg" class="loading-msg">LOADING SOUNDS...</div>
+            <div id="currentChord" class="current-chord">Ready?</div>
+            <div id="nextChord" class="next-info">NEXT: ---</div>
+        </div>
+    </div>
+
+    <div class="fretboard-wrap">
+        <div class="fretboard-inner" id="fretboard"></div>
+    </div>
+
+    <div class="neon-card">
+        <span class="label-neon">GLOBAL SETTINGS</span>
+        <div class="control-row">
+            <span style="color:#aaa;">KEY (Center):</span>
+            <select id="globalKeySelect" onchange="redraw()" style="max-width:80px;">
+                <option value="0">C</option><option value="1">Db</option><option value="2">D</option><option value="3">Eb</option>
+                <option value="4">E</option><option value="5">F</option><option value="6">Gb</option><option value="7">G</option>
+                <option value="8">Ab</option><option value="9">A</option><option value="10">Bb</option><option value="11">B</option>
+            </select>
+            
+            <div class="toggle-group">
+                <label><input type="radio" name="disp" value="note" checked onclick="redraw()"><span>Note</span></label>
+                <label><input type="radio" name="disp" value="degree" onclick="redraw()"><span>Chd Deg</span></label>
+                <label><input type="radio" name="disp" value="key" onclick="redraw()"><span>Key Deg</span></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="neon-card">
+        <span class="label-neon">RHYTHM SECTION</span>
+        <div class="control-row">
+            <span id="bpmDisplay" style="color:var(--neon-gold); font-weight:bold;">BPM: 120</span>
+            <input type="range" id="bpmRange" min="50" max="220" value="120" oninput="updateBpm(this.value)">
+        </div>
+        <div class="control-row">
+            <span>Style:</span>
+            <div class="toggle-group">
+                <label><input type="radio" name="rhythm" value="jazz" checked><span>Swing</span></label>
+                <label><input type="radio" name="rhythm" value="metro4"><span>1-2-3-4</span></label>
+                <label><input type="radio" name="rhythm" value="metro2"><span>2&4</span></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="neon-card">
+        <span class="label-neon">MEMORY BANK</span>
+        <div style="display:flex; gap:5px; margin-bottom:5px;">
+            <select id="userSongSelect"><option value="">-- Saved Songs --</option></select>
+            <button class="btn-neon" onclick="loadUserSong()">LOAD</button>
+            <button class="btn-neon btn-danger" onclick="deleteUserSong()">DEL</button>
+        </div>
+        <div style="display:flex; gap:5px;">
+            <input type="text" id="saveName" placeholder="Song Name...">
+            <button class="btn-neon" style="border-color:var(--neon-gold); color:var(--neon-gold);" onclick="saveCurrentSong()">SAVE</button>
+        </div>
+    </div>
+
+    <div class="neon-card">
+        <span class="label-neon">CHORD EDITOR</span>
+        <div style="display:flex; gap:5px; margin-bottom:5px;">
+            <select id="presetSelect" onchange="loadPreset(this.value)">
+                <option value="">-- Presets --</option>
+                <option value="autumn">Autumn Leaves (Gm)</option>
+                <option value="flyme">Fly Me To The Moon (C)</option>
+                <option value="blues">F Blues</option>
+                <option value="ii_v">2-5-1 Loop</option>
+            </select>
+            <button class="btn-neon btn-danger" onclick="clearAll()">CLR</button>
+        </div>
+        <div style="display:flex; gap:5px;">
+            <select id="rootSelect">
+                <option value="0">C</option><option value="1">Db</option><option value="2">D</option><option value="3">Eb</option>
+                <option value="4">E</option><option value="5">F</option><option value="6">Gb</option><option value="7">G</option>
+                <option value="8">Ab</option><option value="9">A</option><option value="10">Bb</option><option value="11">B</option>
+            </select>
+            <select id="typeSelect">
+                <option value="maj7">maj7</option><option value="m7">m7</option><option value="7">7</option>
+                <option value="m7b5">m7b5</option><option value="dim">dim</option><option value="alt">7alt</option>
+            </select>
+            <button class="btn-neon" onclick="addChordBtn()">ADD</button>
+        </div>
+        <div id="chordFlow" class="chord-flow"></div>
+    </div>
+
+    <footer class="app-footer">
+        <a href="https://note.com/jazzy_begin" target="_blank" class="footer-link">©2026 buro</a>
+    </footer>
+</div>
+
+<div class="fab-bar">
+    <button class="fab" onclick="rewind()"><i class="fas fa-step-backward"></i></button>
+    <button id="playBtn" class="fab fab-play" onclick="togglePlay()"><i class="fas fa-play"></i></button>
+</div>
+
+<div id="helpModal" class="modal-overlay" onclick="toggleModal(false)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-title">
+            <span>MANUAL</span>
+            <div>
+                <button class="lang-switch-btn active" id="btnJP" onclick="switchLang('jp')">JP</button>
+                <button class="lang-switch-btn" id="btnEN" onclick="switchLang('en')">EN</button>
+            </div>
+        </div>
+        
+        <div class="lang-jp">
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-music"></i> キー設定と度数表示</div>
+                <div class="modal-text">
+                    <b>KEY (Center):</b> 曲のキーを設定します。これにより「Key Deg」モードでキー中心の度数が表示されます。<br>
+                    <b>Chd Deg:</b> その瞬間のコードのルートからの度数 (R, 3, 5...)。<br>
+                    <b>Key Deg:</b> 設定したキー(ド)からの度数 (1, 2, 3...)。
+                </div>
+            </div>
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-drum"></i> リアル・ドラム音源</div>
+                <div class="modal-text">
+                    本物のアコースティックドラム音源を使用し、ジャズ特有のレガート（スイング）を自動演奏します。
+                    ネット環境が必要です。
+                </div>
+            </div>
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-save"></i> 保存機能</div>
+                <div class="modal-text">
+                    作った進行はブラウザに保存されます。名前を入れてSAVEを押してください。
+                </div>
+            </div>
+        </div>
+
+        <div class="lang-en">
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-music"></i> Key & Degree Settings</div>
+                <div class="modal-text">
+                    <b>KEY (Center):</b> Sets the tonal center of the song.<br>
+                    <b>Chd Deg:</b> Shows intervals relative to the current Chord Root (R, 3, 5...).<br>
+                    <b>Key Deg:</b> Shows intervals relative to the Global Key Center (1, 2, 3...).
+                </div>
+            </div>
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-drum"></i> Real Drum Sound</div>
+                <div class="modal-text">
+                    Uses real acoustic drum samples via Tone.js. Automatically plays a jazz swing pattern.<br>
+                    Requires internet connection to load sounds.
+                </div>
+            </div>
+            <div class="modal-section">
+                <div class="modal-h3"><i class="fas fa-save"></i> Memory Bank</div>
+                <div class="modal-text">
+                    Save your chord progressions locally in your browser. Enter a name and click SAVE.
+                </div>
+            </div>
+        </div>
+
+        <button class="close-modal" onclick="toggleModal(false)">CLOSE</button>
+    </div>
+</div>
+
+<script>
+    // --- Definitions ---
+    const noteNames = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    const chordDegreeNames = ["R", "b9", "9", "m3", "3", "11", "#11", "5", "b13", "13", "m7", "7"];
+    const keyDegreeNames = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"]; 
+    const openStrings = [40, 45, 50, 55, 59, 64]; 
+    const chordRules = {
+        "maj7": { rules: {0:"blue",4:"blue",7:"blue",11:"blue", 2:"green",9:"green", 6:"green", 5:"red"}, voicing: [0,4,7,11] },
+        "m7":   { rules: {0:"blue",3:"blue",7:"blue",10:"blue", 2:"green",5:"green",9:"green"}, voicing: [0,3,7,10] },
+        "7":    { rules: {0:"blue",4:"blue",7:"blue",10:"blue", 2:"green",9:"green",13:"green", 5:"red"}, voicing: [0,4,7,10] },
+        "m7b5": { rules: {0:"blue",3:"blue",6:"blue",10:"blue", 5:"green",8:"green", 2:"red"}, voicing: [0,3,6,10] },
+        "dim":  { rules: {0:"blue",3:"blue",6:"blue",9:"blue", 2:"green",5:"green",8:"green"}, voicing: [0,3,6,9] },
+        "alt":  { rules: {0:"blue",4:"blue",7:"blue",10:"blue", 1:"green",3:"green",8:"green",10:"green"}, voicing: [0,4,10,13,16] }
+    };
+    const presets = {
+        "autumn": [{r:0,t:"m7"},{r:5,t:"7"},{r:10,t:"maj7"},{r:3,t:"maj7"},{r:9,t:"m7b5"},{r:2,t:"7"},{r:7,t:"m7"},{r:7,t:"m7"}],
+        "flyme": [{r:9,t:"m7"},{r:2,t:"m7"},{r:7,t:"7"},{r:0,t:"maj7"},{r:5,t:"maj7"},{r:11,t:"m7b5"},{r:4,t:"7"},{r:9,t:"m7"}],
+        "blues": [{r:5,t:"7"},{r:10,t:"7"},{r:5,t:"7"},{r:5,t:"7"},{r:10,t:"7"},{r:10,t:"7"},{r:5,t:"7"},{r:2,t:"7"},{r:7,t:"m7"},{r:0,t:"7"},{r:5,t:"7"},{r:0,t:"7"}],
+        "ii_v": [{r:2,t:"m7"},{r:7,t:"7"},{r:0,t:"maj7"},{r:9,t:"7"}]
+    };
+
+    // --- State ---
+    let playList = [];
+    let isPlaying = false;
+    let beatCounter = 0;
+    let synth, reverb;
+    let drumKit = null;
+    let isAudioInit = false;
+    let isSamplesLoaded = false;
+
+    // --- Language Logic ---
+    function switchLang(lang) {
+        if(lang === 'jp') {
+            document.querySelector('.lang-jp').style.display = 'block';
+            document.querySelector('.lang-en').style.display = 'none';
+            document.getElementById('btnJP').classList.add('active');
+            document.getElementById('btnEN').classList.remove('active');
+        } else {
+            document.querySelector('.lang-jp').style.display = 'none';
+            document.querySelector('.lang-en').style.display = 'block';
+            document.getElementById('btnJP').classList.remove('active');
+            document.getElementById('btnEN').classList.add('active');
+        }
+    }
+
+    async function initAudio() {
+        if(isAudioInit) return;
+        await Tone.start();
+        
+        synth = new Tone.PolySynth(Tone.FMSynth, {
+            volume: -8, oscillator: { type: "sine" },
+            envelope: { attack: 0.01, decay: 0.5, sustain: 0.2, release: 1 },
+            modulation: { type: "square" }, modulationIndex: 3
+        }).toDestination();
+        reverb = new Tone.Reverb({ decay: 2, wet: 0.2 }).toDestination();
+        synth.connect(reverb);
+
+        document.getElementById('loadingMsg').style.display = 'block';
+        drumKit = new Tone.Sampler({
+            urls: { "C1": "kick.mp3", "D1": "snare.mp3", "F#1": "hihat.mp3" },
+            baseUrl: "https://tonejs.github.io/audio/drum-samples/acoustic-kit/",
+            onload: () => {
+                isSamplesLoaded = true;
+                document.getElementById('loadingMsg').style.display = 'none';
+            }
+        }).toDestination();
+        drumKit.volume.value = 0;
+        isAudioInit = true;
+    }
+
+    function startSequence() {
+        Tone.Transport.stop(); Tone.Transport.cancel();
+        Tone.Transport.bpm.value = document.getElementById('bpmRange').value;
+        Tone.Transport.swing = 0.6; Tone.Transport.swingSubdivision = "8n";
+        beatCounter = 0;
+        Tone.Transport.scheduleRepeat((time) => {
+            let eighthIndex = beatCounter % 8;
+            let totalBars = Math.floor(beatCounter / 8);
+            let currentChordIndex = totalBars % playList.length;
+            processStep(time, eighthIndex, currentChordIndex);
+            beatCounter++;
+        }, "8n");
+        Tone.Transport.start();
+    }
+
+    function processStep(time, eighthIndex, idx) {
+        // Chord
+        if (eighthIndex === 0) {
+            Tone.Draw.schedule(() => updateUI(idx), time);
+            if(playList.length > 0) {
+                const c = playList[idx];
+                let rootKey = 48 + c.rootNote; if (rootKey > 60) rootKey -= 12;
+                c.voicing.forEach((v, i) => {
+                    synth.triggerAttackRelease(Tone.Frequency(rootKey+v, "midi"), "2n", time + i*0.03);
+                });
+            }
+        }
+        // Drums
+        const rMode = document.querySelector('input[name="rhythm"]:checked').value;
+        if(!isSamplesLoaded || !drumKit) return;
+
+        if (rMode === 'jazz') {
+            if (eighthIndex === 0) drumKit.triggerAttack("C1", time, 0.6);
+            if ([0,2,4,6].includes(eighthIndex)) drumKit.triggerAttack("F#1", time, 0.4);
+            if ([3,7].includes(eighthIndex)) drumKit.triggerAttack("F#1", time, 0.3);
+            if (eighthIndex === 2 || eighthIndex === 6) drumKit.triggerAttack("F#1", time, 0.8);
+        } else if (rMode === 'metro4') {
+            if (eighthIndex % 2 === 0) {
+                if (eighthIndex === 0) drumKit.triggerAttack("C1", time, 1);
+                else drumKit.triggerAttack("F#1", time, 0.5);
+            }
+        } else if (rMode === 'metro2') {
+            if (eighthIndex === 2 || eighthIndex === 6) drumKit.triggerAttack("F#1", time, 1);
+        }
+    }
+
+    // --- UI ---
+    function initFretboard() {
+        const board = document.getElementById('fretboard'); board.innerHTML = '';
+        for(let s=0; s<6; s++) {
+            let st = document.createElement('div'); st.className='string'; st.style.top=(s*30+25)+'px'; board.appendChild(st);
+        }
+        for(let f=0; f<=15; f++) {
+            let fr=document.createElement('div'); fr.className='fret'; fr.style.left=(f*50+15)+'px';
+            if(f>0){
+                let num=document.createElement('div'); num.className='fret-num'; num.innerText=f; fr.appendChild(num);
+                if([3,5,7,9,12,15].includes(f)){
+                    let d=document.createElement('div');
+                    d.style.cssText="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:6px; height:6px; background:#444; border-radius:50%;";
+                    if(f===12){ d.style.top="30%"; let d2=d.cloneNode(); d2.style.top="70%"; fr.appendChild(d2); }
+                    fr.appendChild(d);
+                }
+            }
+            board.appendChild(fr);
+        }
+    }
+
+    function updateUI(idx) {
+        if(playList.length===0) return;
+        const c = playList[idx];
+        const disp = document.getElementById('currentChord');
+        disp.innerText = c.displayName;
+        disp.classList.remove('pulse'); void disp.offsetWidth; disp.classList.add('pulse');
+        
+        const nextIdx = (idx + 1) % playList.length;
+        document.getElementById('nextChord').innerText = "NEXT: " + playList[nextIdx].displayName;
+
+        document.querySelectorAll('.c-chip').forEach((el, i) => {
+            if(i === idx) el.classList.add('active'); else el.classList.remove('active');
+        });
+        drawDots(c);
+    }
+
+    function drawDots(chord) {
+        document.querySelectorAll('.marker').forEach(e => e.remove());
+        const board = document.getElementById('fretboard');
+        const mode = document.querySelector('input[name="disp"]:checked').value;
+        const globalKey = parseInt(document.getElementById('globalKeySelect').value);
+
+        for (let f=0; f<=15; f++) {
+            for (let s=0; s<6; s++) {
+                let noteNum = openStrings[s] + f;
+                let chordInterval = (noteNum % 12 - chord.rootNote + 12) % 12;
+                let keyInterval = (noteNum % 12 - globalKey + 12) % 12;
+
+                let colorKey = chord.rules[chordInterval];
+                if (colorKey) {
+                    let mk = document.createElement('div');
+                    mk.className = `marker m-${colorKey}`;
+                    mk.style.left = (f*50+15+25)+'px'; mk.style.top = (s*30+25)+'px';
+                    
+                    let txt = "";
+                    if (mode === 'note') txt = noteNames[noteNum % 12];
+                    else if (mode === 'degree') txt = chordDegreeNames[chordInterval];
+                    else if (mode === 'key') txt = keyDegreeNames[keyInterval];
+                    
+                    mk.innerText = txt;
+                    board.appendChild(mk);
+                    setTimeout(()=>mk.classList.add('show'), Math.random()*50);
+                }
+            }
+        }
+    }
+    
+    function redraw() { if(playList.length>0 && !isPlaying) drawDots(playList[0]); }
+
+    // --- Controls ---
+    function togglePlay() {
+        if(!isAudioInit) { initAudio().then(togglePlay); return; }
+        const btn = document.getElementById('playBtn');
+        const icon = btn.querySelector('i');
+        if(isPlaying) {
+            Tone.Transport.stop(); isPlaying=false;
+            btn.classList.remove('active'); icon.className='fas fa-play';
+        } else {
+            if(playList.length===0){ alert("Add chords first!"); return; }
+            startSequence(); isPlaying=true;
+            btn.classList.add('active'); icon.className='fas fa-stop';
+        }
+    }
+    function rewind() {
+        Tone.Transport.stop(); beatCounter=0; isPlaying=false;
+        document.getElementById('playBtn').classList.remove('active');
+        document.getElementById('playBtn').querySelector('i').className='fas fa-play';
+        if(playList.length>0) updateUI(0);
+    }
+    function updateBpm(v) {
+        document.getElementById('bpmDisplay').innerText = "BPM: " + v;
+        Tone.Transport.bpm.value = v;
+    }
+
+    // --- List & Storage ---
+    function addChordBtn() {
+        const r = parseInt(document.getElementById('rootSelect').value);
+        const t = document.getElementById('typeSelect').value;
+        const name = noteNames[r] + t;
+        const rule = chordRules[t];
+        playList.push({ displayName:name, rootNote:r, type:t, rules:rule.rules, voicing:rule.voicing });
+        renderList(); if(playList.length===1) { updateUI(0); }
+    }
+    function renderList() {
+        const el = document.getElementById('chordFlow'); el.innerHTML = '';
+        if(playList.length===0) { el.innerText="Empty"; return; }
+        playList.forEach((c, i) => {
+            const d = document.createElement('div'); d.className = 'c-chip';
+            d.innerHTML = `<span>${c.displayName}</span> <i class="fas fa-times del-x" onclick="rem(${i})"></i>`;
+            el.appendChild(d);
+        });
+    }
+    function rem(i) { playList.splice(i,1); renderList(); }
+    function clearAll() { playList=[]; renderList(); document.getElementById('currentChord').innerText="Ready?"; document.querySelectorAll('.marker').forEach(e=>e.remove()); }
+    function loadPreset(k) {
+        if(!k)return; playList=[];
+        presets[k].forEach(p=>{
+            const rule=chordRules[p.t];
+            playList.push({ displayName:noteNames[p.r]+p.t, rootNote:p.r, type:p.t, rules:rule.rules, voicing:rule.voicing });
+        });
+        renderList(); rewind();
+    }
+    
+    // --- User Storage ---
+    function updateStorageList() {
+        const sel = document.getElementById('userSongSelect');
+        sel.innerHTML = '<option value="">-- Saved Songs --</option>';
+        Object.keys(localStorage).forEach(k => {
+            if(k.startsWith('vjt_real_')) {
+                const name = k.replace('vjt_real_', '');
+                const opt = document.createElement('option'); opt.value=name; opt.innerText=name; sel.appendChild(opt);
+            }
+        });
+    }
+    function saveCurrentSong() {
+        const name = document.getElementById('saveName').value;
+        if(!name || playList.length===0) { alert("Please enter name and add chords."); return; }
+        const data = playList.map(c => ({ r: c.rootNote, t: c.type }));
+        localStorage.setItem('vjt_real_' + name, JSON.stringify(data));
+        alert(`Saved: ${name}`); updateStorageList();
+    }
+    function loadUserSong() {
+        const name = document.getElementById('userSongSelect').value;
+        if(!name) return;
+        const data = JSON.parse(localStorage.getItem('vjt_real_' + name));
+        playList = [];
+        data.forEach(p => {
+            const rule = chordRules[p.t];
+            playList.push({ displayName:noteNames[p.r]+p.t, rootNote:p.r, type:p.t, rules:rule.rules, voicing:rule.voicing });
+        });
+        renderList(); rewind();
+    }
+    function deleteUserSong() {
+        const name = document.getElementById('userSongSelect').value;
+        if(!name) return;
+        if(confirm(`Delete "${name}"?`)) { localStorage.removeItem('vjt_real_' + name); updateStorageList(); }
+    }
+    function toggleModal(show) { document.getElementById('helpModal').style.display = show ? 'flex' : 'none'; }
+
+    // Init
+    initFretboard();
+    updateStorageList();
+</script>
+</body>
+</html>
